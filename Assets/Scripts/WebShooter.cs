@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public class WebShooter : MonoBehaviour
 {
@@ -15,15 +16,16 @@ public class WebShooter : MonoBehaviour
 
     private GameObject[] trajectoryDots;
     private bool isAiming = false;
-    private Camera mainCamera;
+    private bool isMobileAiming = false;
 
+    private Camera mainCamera;
     private GameObject activeProjectile;
+    private Vector2 mobileAimPosition;
 
     void Start()
     {
         mainCamera = Camera.main;
 
-        //create trajectory dots
         trajectoryDots = new GameObject[dotCount];
 
         for (int i = 0; i < dotCount; i++)
@@ -35,98 +37,128 @@ public class WebShooter : MonoBehaviour
 
     void Update()
     {
-            // check for mouse click
-            if (Input.GetMouseButtonDown(0))
-            {
-            // if projectile exists, destroy it and stop aiming
+        // Keep the existing mouse controls for PC.
+#if UNITY_EDITOR || UNITY_STANDALONE
+        if (Input.GetMouseButtonDown(0))
+        {
+            // Ignore mouse clicks on UI controls like the joystick.
+            bool pointerOverUI = EventSystem.current != null &&
+                EventSystem.current.IsPointerOverGameObject();
+
+            if (pointerOverUI)
+                return;
             if (activeProjectile != null)
-                {
-                WebProjectile web =
-                    activeProjectile.GetComponent<WebProjectile>();
-
-                if (web != null)
-                    web.ReleaseWeb();
-
-                Destroy(activeProjectile);
-
-                activeProjectile = null;
-
-                    isAiming = false;
-                    HideTrajectory();
-
-                    return;
-                }
-
-                // otherwise start aimaing new shot
-                isAiming = true;
-            }
-
-            if (isAiming)
             {
-                Vector2 direction = GetAimDirection();
-                UpdateTrajectory(direction);
+                ReleaseActiveWeb();
+                return;
             }
 
-            // shoot when mouse button is released
-            if (Input.GetMouseButtonUp(0) && isAiming)
-            {
-                Vector2 direction = GetAimDirection();
+            isAiming = true;
+        }
 
-                Shoot(direction);
+        if (isAiming && !isMobileAiming)
+        {
+            Vector2 direction = GetAimDirection(Input.mousePosition);
+            UpdateTrajectory(direction);
+        }
 
-                isAiming = false;
-                HideTrajectory();
-            }
+        if (Input.GetMouseButtonUp(0) && isAiming && !isMobileAiming)
+        {
+            Vector2 direction = GetAimDirection(Input.mousePosition);
+            Shoot(direction);
 
+            isAiming = false;
+            HideTrajectory();
+        }
+#endif
+
+        // Keep the mobile trajectory updated while the finger is held.
+        if (isMobileAiming)
+        {
+            Vector2 direction = GetAimDirection(mobileAimPosition);
+            UpdateTrajectory(direction);
+        }
     }
 
-    Vector2 GetMouseWorldPosition()
+    // Called when the player first presses the mobile Shoot button.
+    public void BeginMobileAim(Vector2 screenPosition)
     {
-        Vector3 mousePosition = Input.mousePosition;
+        // If a web is already active, pressing Shoot releases it.
+        if (activeProjectile != null)
+        {
+            ReleaseActiveWeb();
+            return;
+        }
 
-        //mouse screen position in world space
-        mousePosition.z = -mainCamera.transform.position.z;
+        isAiming = true;
+        isMobileAiming = true;
+        mobileAimPosition = screenPosition;
 
-        return mainCamera.ScreenToWorldPoint(mousePosition);
+        UpdateTrajectory(GetAimDirection(mobileAimPosition));
     }
 
-    Vector2 GetAimDirection()
+    // Called while the player drags their finger.
+    public void UpdateMobileAim(Vector2 screenPosition)
     {
-        Vector2 mousePosition = GetMouseWorldPosition();
+        if (!isMobileAiming)
+            return;
 
-        Vector2 direction = mousePosition - (Vector2)webOrigin.position;
+        mobileAimPosition = screenPosition;
+        UpdateTrajectory(GetAimDirection(mobileAimPosition));
+    }
+
+    // Called when the player lifts their finger.
+    public void EndMobileAim(Vector2 screenPosition)
+    {
+        if (!isMobileAiming)
+            return;
+
+        mobileAimPosition = screenPosition;
+
+        Vector2 direction = GetAimDirection(mobileAimPosition);
+        Shoot(direction);
+
+        isAiming = false;
+        isMobileAiming = false;
+
+        HideTrajectory();
+    }
+
+    Vector2 GetAimDirection(Vector2 screenPosition)
+    {
+        Vector3 screenPosition3D = new Vector3(
+            screenPosition.x,
+            screenPosition.y,
+            -mainCamera.transform.position.z
+        );
+
+        Vector2 worldPosition = mainCamera.ScreenToWorldPoint(screenPosition3D);
+        Vector2 direction = worldPosition - (Vector2)webOrigin.position;
 
         return direction.normalized;
     }
 
     void UpdateTrajectory(Vector2 direction)
     {
-        // projectiles starting velocity
         Vector2 startingVelocity = direction * launchSpeed;
 
         for (int i = 0; i < dotCount; i++)
         {
-            // time passed
             float t = (i + 1) * timeBetweenDots;
 
-            //predict horizontal position
             float x = webOrigin.position.x + startingVelocity.x * t;
 
-            // predict vertical position
             float y = webOrigin.position.y
                 + startingVelocity.y * t
                 + 0.5f * gravity * t * t;
 
-            // position of the trajectory dot
             trajectoryDots[i].transform.position = new Vector3(x, y, 0);
-
             trajectoryDots[i].SetActive(true);
         }
     }
 
     void Shoot(Vector2 direction)
     {
-        // projectile at web origin
         GameObject projectile = Instantiate(
             projectilePrefab,
             webOrigin.position,
@@ -135,10 +167,26 @@ public class WebShooter : MonoBehaviour
 
         activeProjectile = projectile;
 
-        // projectile starting velocity and gravity
-        WebProjectile projectileScript = projectile.GetComponent<WebProjectile>();
+        WebProjectile projectileScript =
+            projectile.GetComponent<WebProjectile>();
 
         projectileScript.Launch(direction * launchSpeed, gravity);
+    }
+
+    void ReleaseActiveWeb()
+    {
+        WebProjectile web = activeProjectile.GetComponent<WebProjectile>();
+
+        if (web != null)
+            web.ReleaseWeb();
+
+        Destroy(activeProjectile);
+        activeProjectile = null;
+
+        isAiming = false;
+        isMobileAiming = false;
+
+        HideTrajectory();
     }
 
     void HideTrajectory()

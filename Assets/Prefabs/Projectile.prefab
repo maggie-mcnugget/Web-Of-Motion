@@ -81,7 +81,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: -2413806693520163455, guid: a86470a33a6bf42c4b3595704624658b, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -110,6 +110,10 @@ MonoBehaviour:
   validSurfaceLayer:
     serializedVersion: 2
     m_Bits: 128
+  climbSpeed: 3
+  swingAcceleration: 5
+  swingDrag: 0.8
+  maxSwingSpeed: 8
 --- !u!120 &8099247568622070177
 LineRenderer:
   serializedVersion: 3

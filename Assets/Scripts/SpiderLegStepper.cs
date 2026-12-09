@@ -93,7 +93,9 @@ public class SpiderLegStepper : MonoBehaviour
             return;
         }
 
-        float movementInput = Input.GetAxisRaw("Horizontal");
+        float movementInput = spiderMovement != null
+            ? spiderMovement.MoveInput
+            : Input.GetAxisRaw("Horizontal");
 
         if (movementInput == 0)
             return;

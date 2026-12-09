@@ -263,14 +263,22 @@ public class WebProjectile : MonoBehaviour
 
         float dt = Time.fixedDeltaTime;
 
-        // W/S for climbing
+        // W/S for PC, joystick vertical input for mobile
         float climbInput = 0f;
 
-        if (Input.GetKey(KeyCode.W))
-            climbInput = 1f;
+        if (movement != null && movement.joystick != null &&
+            movement.joystick.IsBeingUsed)
+        {
+            climbInput = movement.joystick.Vertical;
+        }
+        else
+        {
+            if (Input.GetKey(KeyCode.W))
+                climbInput = 1f;
 
-        if (Input.GetKey(KeyCode.S))
-            climbInput = -1f;
+            if (Input.GetKey(KeyCode.S))
+                climbInput = -1f;
+        }
 
         // change web length when climbing
         currentDistance -= climbInput * climbSpeed * dt;
@@ -314,8 +322,11 @@ public class WebProjectile : MonoBehaviour
             return;
         }
 
-        // a/d for swinging
-        float swingInput = Input.GetAxisRaw("Horizontal");
+        // Use the same input as normal spider movement.
+        // This supports both keyboard and joystick.
+        float swingInput = movement != null
+            ? movement.MoveInput
+            : Input.GetAxisRaw("Horizontal");
 
         // calculate direction from anchor to player origin
         Vector2 tangent = new Vector2(

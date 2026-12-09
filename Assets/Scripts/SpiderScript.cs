@@ -17,8 +17,12 @@ public class SpiderMovement : MonoBehaviour
     public float groundCheckRadius = 0.2f;
     public LayerMask groundLayer;
 
+    [Header("Mobile Controls")]
+    public VirtualJoystick joystick;
+
     private Rigidbody2D rb;
     private float moveInput;
+    public float MoveInput => moveInput;
     public bool isGrounded;
 
     public bool isOnWeb = false;
@@ -30,8 +34,16 @@ public class SpiderMovement : MonoBehaviour
 
     void Update()
     {
-        // horizontal input
-        moveInput = Input.GetAxisRaw("Horizontal");
+        // Use the joystick while it is being touched.
+        // Otherwise, use keyboard input for PC.
+        if (joystick != null && joystick.IsBeingUsed)
+        {
+            moveInput = joystick.Horizontal;
+        }
+        else
+        {
+            moveInput = Input.GetAxisRaw("Horizontal");
+        }
 
         // check if spider is grounded
         isGrounded = Physics2D.OverlapCircle(
@@ -40,10 +52,10 @@ public class SpiderMovement : MonoBehaviour
             groundLayer
         );
 
-        // jump if spider is grounded and space key is pressed
-        if (Input.GetKeyDown(KeyCode.Space) && isGrounded && !isOnWeb)
+        // Keyboard jump for PC
+        if (Input.GetKeyDown(KeyCode.Space))
         {
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
+            Jump();
         }
     }
 
@@ -93,4 +105,17 @@ public class SpiderMovement : MonoBehaviour
             rb.linearVelocity.y
         );
     }
+
+    public void Jump()
+    {
+        // Only jump if grounded and not attached to a web
+        if (isGrounded && !isOnWeb)
+        {
+            rb.linearVelocity = new Vector2(
+                rb.linearVelocity.x,
+                jumpForce
+            );
+        }
+    }
+
 }
